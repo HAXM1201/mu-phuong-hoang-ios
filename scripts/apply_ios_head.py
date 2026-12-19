@@ -98,6 +98,9 @@ ios_mg_block = """  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-andro
     <PackageReference Include="MonoGame.Framework.iOS" Version="3.8.6.1">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <Using Remove="UIKit" />
+    <Using Remove="Foundation" />
+    <Using Remove="CoreGraphics" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
