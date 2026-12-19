@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 env:
   XULEK_REPO: https://github.com/xulek/muonline.git
   XULEK_COMMIT: d6da19d5c7f5953bd6792c855e5f073cc2f98e35
@@ -180,6 +183,14 @@ jobs:
           name: MuPhuongHoang-v4.3-ipa
           path: MuPhuongHoang-v4.3.ipa
           retention-days: 30
+
+      - name: Publish MuPhuongHoang-v4.3.ipa to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${APP_VERSION}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "MU Phượng Hoàng iOS v${APP_VERSION}" --notes "Bản cài đặt iOS (.ipa, ios-arm64) cho MU Phượng Hoàng Season 6 v${APP_VERSION}."
+          gh release upload "$TAG" "MuPhuongHoang-v${APP_VERSION}.ipa" --clobber
 
       - name: Optional Auto-Upload .ipa to MU VPS (if VPS_SSH_KEY secret is configured)
         env:
