@@ -45,12 +45,13 @@ jobs:
           python ../builder/scripts/apply_ios_head.py ../builder/assets
 
       - name: Compile MonoGame Content (.xnb) for iOS OpenGL ES
-        shell: bash
+        shell: pwsh
         run: |
-          cd src
+          Set-Location src
           dotnet tool restore
-          dotnet mgcb /platform:iOS /rebuild Client.Main/MGContent/Content.iOS.mgcb
-          ls -la Client.Main/MGContent/bin/iOS/
+          Set-Location Client.Main/MGContent
+          dotnet mgcb /platform:iOS /rebuild Content.iOS.mgcb
+          Get-ChildItem -Recurse bin/iOS/ | Select-Object FullName, Length
 
       - name: Upload compiled iOS Content (.xnb)
         uses: actions/upload-artifact@v4
