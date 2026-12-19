@@ -109,21 +109,51 @@ jobs:
 
       - name: Build ios-arm64 Release App Bundle
         run: |
+          echo "=== Xcode & .NET Info ==="
+          ls -d /Applications/Xcode*.app || true
+          xcodebuild -version || true
+          dotnet --version
+          dotnet workload list || true
           cd src
-          dotnet publish MuIos/MuIos.csproj \
+          set +e
+          dotnet build MuIos/MuIos.csproj \
             -c Release \
             -f net10.0-ios \
             -r ios-arm64 \
+            -p:ClientMainTargetFramework=net10.0-ios \
             -p:EnableCodeSigning=false \
             -p:CodesignRequireProvisioningProfile=false \
+            -p:_RequireCodeSigning=false \
+            -p:RequireCodeSigning=false \
             -p:ArchiveOnBuild=false \
-            -p:BuildIpa=false
+            -p:BuildIpa=false \
+            -v normal > ../build-ios.log 2>&1
+          EXIT_CODE=$?
+          set -e
+          tail -n 120 ../build-ios.log
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== EXTRACTED ERRORS ==="
+            grep -iE "error [A-Z0-9]+:|error :|FAILED|Exception|xcode" ../build-ios.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit "$EXIT_CODE"
+          fi
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-ios-error-log
+          path: build-ios.log
+          retention-days: 7
 
       - name: Package unsigned MuPhuongHoang-v4.3.ipa
         run: |
           APP_PATH=$(find src/MuIos/bin/Release/net10.0-ios/ios-arm64 -maxdepth 3 -name "*.app" | head -n 1)
           echo "Found app bundle: $APP_PATH"
           test -n "$APP_PATH"
+          ls -la "$APP_PATH"
+          ls -la "$APP_PATH/Content" || true
           mkdir -p out/Payload
           cp -R "$APP_PATH" out/Payload/
           cd out

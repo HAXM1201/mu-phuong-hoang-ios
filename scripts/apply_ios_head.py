@@ -77,7 +77,49 @@ s = s.replace(
 )
 with open("Client.Main/MuGame.cs", "w", encoding="utf-8") as f:
     f.write(s)
-print("[iOS] Patched LoadScene, ChatInputBoxControl, and MuGame for iOS parity")
+
+# 6b. TextFieldControl.cs: Disable desktop keyboard polling / Console.CapsLock on iOS too
+with open("Client.Main/Controls/UI/TextFieldControl.cs", "r", encoding="utf-8") as f:
+    s = f.read()
+s = s.replace("#if !ANDROID", "#if !ANDROID && !IOS")
+with open("Client.Main/Controls/UI/TextFieldControl.cs", "w", encoding="utf-8") as f:
+    f.write(s)
+
+# 6c. Client.Main.csproj: Support net10.0-ios with MonoGame.Framework.iOS & IOS define
+with open("Client.Main/Client.Main.csproj", "r", encoding="utf-8") as f:
+    s = f.read()
+ios_mg_block = """  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.6.1">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+    <PackageReference Include="MonoGame.Framework.iOS" Version="3.8.6.1">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+    <DefineConstants>$(DefineConstants);IOS</DefineConstants>
+  </PropertyGroup>"""
+s = s.replace(
+    """  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.6.1">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>""",
+    ios_mg_block,
+    1,
+)
+s = s.replace(
+    "Condition=\"'$(TargetFramework)' != 'net10.0-android' AND '$(MonoGameFramework)' != 'MonoGame.Framework.Native' AND '$(MonoGameFramework)' != 'MonoGame.Framework.WindowsDX'\"",
+    "Condition=\"'$(TargetFramework)' != 'net10.0-android' AND '$(TargetFramework)' != 'net10.0-ios' AND '$(MonoGameFramework)' != 'MonoGame.Framework.Native' AND '$(MonoGameFramework)' != 'MonoGame.Framework.WindowsDX'\"",
+    1,
+)
+with open("Client.Main/Client.Main.csproj", "w", encoding="utf-8") as f:
+    f.write(s)
+print("[iOS] Patched LoadScene, ChatInputBoxControl, MuGame, TextFieldControl, and Client.Main.csproj for iOS parity")
 
 # 7. Create MuIos/IosTextFieldControl.cs (Native iOS Dark-Mode Text Input for Login / Chat / MU Helper)
 ios_textfield_cs = r'''using Client.Main;
@@ -317,12 +359,18 @@ ios_csproj = '''<Project Sdk="Microsoft.NET.Sdk">
     <TargetFramework>net10.0-ios</TargetFramework>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
     <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
     <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
     <EnableCodeSigning>false</EnableCodeSigning>
     <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
+    <_RequireCodeSigning>false</_RequireCodeSigning>
+    <RequireCodeSigning>false</RequireCodeSigning>
+    <CodesignKey></CodesignKey>
     <SkipXcodeVersionCheck>true</SkipXcodeVersionCheck>
     <UseInterpreter>true</UseInterpreter>
     <MtouchLink>SdkOnly</MtouchLink>
+    <MtouchNoSymbolStrip>true</MtouchNoSymbolStrip>
+    <EnableDefaultBundleResourceItems>false</EnableDefaultBundleResourceItems>
     <ClientMainTargetFramework>net10.0-ios</ClientMainTargetFramework>
     <UseSourceGenerators>true</UseSourceGenerators>
     <DefineConstants>$(DefineConstants);IOS;PERFORMANCE_RELEASE</DefineConstants>
@@ -335,6 +383,7 @@ ios_csproj = '''<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <BundleResource Include="AppIcon.png" />
     <BundleResource Include="GameThumbnail.png" />
+    <BundleResource Include="Default.png" Condition="Exists('Default.png')" />
     <BundleResource Include="Content\\**\\*.xnb" Link="Content\\%(RecursiveDir)%(Filename)%(Extension)" Condition="Exists('Content')" />
   </ItemGroup>
 
