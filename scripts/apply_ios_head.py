@@ -85,6 +85,18 @@ s = s.replace("#if !ANDROID", "#if !ANDROID && !IOS")
 with open("Client.Main/Controls/UI/TextFieldControl.cs", "w", encoding="utf-8") as f:
     f.write(s)
 
+# 6b2. Guard Game.Exit() calls in Diagnostics (obsolete error CS0619 on MonoGame.Framework.iOS)
+for diag_file in (
+    "Client.Main/Diagnostics/AutoLogin.cs",
+    "Client.Main/Diagnostics/StressHarness.cs",
+    "Client.Main/Diagnostics/StressHarness.PerformanceSuite.cs",
+):
+    with open(diag_file, "r", encoding="utf-8") as f:
+        ds = f.read()
+    ds = ds.replace("game.Exit();", "#if !IOS\n            game.Exit();\n#endif")
+    with open(diag_file, "w", encoding="utf-8") as f:
+        f.write(ds)
+
 # 6c. Client.Main.csproj: Support net10.0-ios with MonoGame.Framework.iOS & IOS define
 with open("Client.Main/Client.Main.csproj", "r", encoding="utf-8") as f:
     s = f.read()
@@ -230,7 +242,9 @@ namespace MuIos
                     }
                 }
             }
+#pragma warning disable CA1422, CS0618
             keyWindow ??= UIApplication.SharedApplication.KeyWindow;
+#pragma warning restore CA1422, CS0618
             var vc = keyWindow?.RootViewController;
             while (vc?.PresentedViewController != null)
                 vc = vc.PresentedViewController;
