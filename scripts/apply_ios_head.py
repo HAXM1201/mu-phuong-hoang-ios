@@ -350,8 +350,8 @@ info_plist = '''<?xml version="1.0" encoding="UTF-8"?>
 \t<true/>
 \t<key>UIStatusBarHidden</key>
 \t<true/>
-\t<key>UILaunchStoryboardName</key>
-\t<string>LaunchScreen</string>
+\t<key>UILaunchScreen</key>
+\t<dict/>
 \t<key>NSAppTransportSecurity</key>
 \t<dict>
 \t\t<key>NSAllowsArbitraryLoads</key>
@@ -367,7 +367,9 @@ info_plist = '''<?xml version="1.0" encoding="UTF-8"?>
 '''
 with open("MuIos/Info.plist", "w", encoding="utf-8") as f:
     f.write(info_plist)
-print("[iOS] Updated MuIos/Info.plist")
+if os.path.exists("MuIos/LaunchScreen.storyboard"):
+    os.remove("MuIos/LaunchScreen.storyboard")
+print("[iOS] Updated MuIos/Info.plist (using iOS 14+ UILaunchScreen, removed legacy LaunchScreen.storyboard)")
 
 # 10. Update MuIos/MuIos.csproj for ios-arm64 release + precompiled Content/*.xnb (from Windows MGCB job)
 ios_csproj = '''<Project Sdk="Microsoft.NET.Sdk">
