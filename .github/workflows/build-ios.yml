@@ -135,10 +135,13 @@ jobs:
           retention-days: 30
 
       - name: Optional Auto-Upload .ipa to MU VPS (if VPS_SSH_KEY secret is configured)
-        if: ${{ secrets.VPS_SSH_KEY != '' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
+          if [ -z "$VPS_SSH_KEY" ]; then
+            echo "VPS_SSH_KEY secret not set; skipping automatic VPS upload (download .ipa from Actions Artifacts)."
+            exit 0
+          fi
           mkdir -p ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/mu_vps
           chmod 600 ~/.ssh/mu_vps
