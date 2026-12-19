@@ -9,6 +9,8 @@ env:
   XULEK_REPO: https://github.com/xulek/muonline.git
   XULEK_COMMIT: d6da19d5c7f5953bd6792c855e5f073cc2f98e35
   APP_VERSION: "4.3"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
 
 jobs:
   # Job 1: Build MonoGame Content (.xnb shaders, textures, Vietnamese fonts) for /platform:iOS natively on Windows
@@ -28,6 +30,7 @@ jobs:
       - name: Clone xulek/muonline at pinned commit
         shell: bash
         run: |
+          git config --global core.autocrlf false
           git clone "$XULEK_REPO" src
           cd src
           git checkout "$XULEK_COMMIT"
