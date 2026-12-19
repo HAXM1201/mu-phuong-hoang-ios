@@ -1,0 +1,146 @@
+name: Build MU Phuong Hoang iOS (.ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+env:
+  XULEK_REPO: https://github.com/xulek/muonline.git
+  XULEK_COMMIT: d6da19d5c7f5953bd6792c855e5f073cc2f98e35
+  APP_VERSION: "4.3"
+
+jobs:
+  # Job 1: Build MonoGame Content (.xnb shaders, textures, Vietnamese fonts) for /platform:iOS natively on Windows
+  build-ios-content:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout build scripts & Phoenix assets
+        uses: actions/checkout@v4
+        with:
+          path: builder
+
+      - name: Setup .NET 10 & Python
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Clone xulek/muonline at pinned commit
+        shell: bash
+        run: |
+          git clone "$XULEK_REPO" src
+          cd src
+          git checkout "$XULEK_COMMIT"
+
+      - name: Apply MU Phuong Hoang v4.3 & iOS patches
+        shell: bash
+        run: |
+          cd src
+          cp -f ../builder/assets/Background.jpg Client.Main/MGContent/Background.jpg
+          cp -f ../builder/assets/PhoenixLogo.png Client.Main/MGContent/PhoenixLogo.png
+          python ../builder/scripts/apply_v43_core.py
+          python ../builder/scripts/apply_ios_head.py ../builder/assets
+
+      - name: Compile MonoGame Content (.xnb) for iOS OpenGL ES
+        shell: bash
+        run: |
+          cd src
+          dotnet tool restore
+          dotnet mgcb /platform:iOS /rebuild Client.Main/MGContent/Content.iOS.mgcb
+          ls -la Client.Main/MGContent/bin/iOS/
+
+      - name: Upload compiled iOS Content (.xnb)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-content-xnb
+          path: src/Client.Main/MGContent/bin/iOS/
+          if-no-files-found: error
+
+  # Job 2: Compile ios-arm64 native app & package MuPhuongHoang-v4.3.ipa on macOS 15 + Xcode
+  build-ios-ipa:
+    needs: build-ios-content
+    runs-on: macos-15
+    steps:
+      - name: Checkout build scripts & Phoenix assets
+        uses: actions/checkout@v4
+        with:
+          path: builder
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install .NET iOS workload
+        run: dotnet workload install ios
+
+      - name: Clone xulek/muonline at pinned commit
+        run: |
+          git clone "$XULEK_REPO" src
+          cd src
+          git checkout "$XULEK_COMMIT"
+
+      - name: Apply MU Phuong Hoang v4.3 & iOS patches
+        run: |
+          cd src
+          cp -f ../builder/assets/Background.jpg Client.Main/MGContent/Background.jpg
+          cp -f ../builder/assets/PhoenixLogo.png Client.Main/MGContent/PhoenixLogo.png
+          python3 ../builder/scripts/apply_v43_core.py
+          python3 ../builder/scripts/apply_ios_head.py ../builder/assets
+
+      - name: Download precompiled iOS Content (.xnb) into MuIos/Content
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-content-xnb
+          path: src/MuIos/Content
+
+      - name: Inspect Content directory
+        run: |
+          find src/MuIos/Content -maxdepth 3 -ls
+          # Flatten Content/Content/*.xnb if MGCB nested one extra Content folder
+          if [ -d src/MuIos/Content/Content ]; then
+            mv src/MuIos/Content/Content/* src/MuIos/Content/
+            rmdir src/MuIos/Content/Content
+          fi
+
+      - name: Build ios-arm64 Release App Bundle
+        run: |
+          cd src
+          dotnet publish MuIos/MuIos.csproj \
+            -c Release \
+            -f net10.0-ios \
+            -r ios-arm64 \
+            -p:EnableCodeSigning=false \
+            -p:CodesignRequireProvisioningProfile=false \
+            -p:ArchiveOnBuild=false \
+            -p:BuildIpa=false
+
+      - name: Package unsigned MuPhuongHoang-v4.3.ipa
+        run: |
+          APP_PATH=$(find src/MuIos/bin/Release/net10.0-ios/ios-arm64 -maxdepth 3 -name "*.app" | head -n 1)
+          echo "Found app bundle: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p out/Payload
+          cp -R "$APP_PATH" out/Payload/
+          cd out
+          zip -qry "../MuPhuongHoang-v${APP_VERSION}.ipa" Payload
+          cd ..
+          ls -lh "MuPhuongHoang-v${APP_VERSION}.ipa"
+
+      - name: Upload MuPhuongHoang-v4.3.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MuPhuongHoang-v4.3-ipa
+          path: MuPhuongHoang-v4.3.ipa
+          retention-days: 30
+
+      - name: Optional Auto-Upload .ipa to MU VPS (if VPS_SSH_KEY secret is configured)
+        if: ${{ secrets.VPS_SSH_KEY != '' }}
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/mu_vps
+          chmod 600 ~/.ssh/mu_vps
+          scp -i ~/.ssh/mu_vps -o StrictHostKeyChecking=no "MuPhuongHoang-v${APP_VERSION}.ipa" root@65.21.231.121:/opt/openmu/downloads/MuOnline-iOS.ipa
+          ssh -i ~/.ssh/mu_vps -o StrictHostKeyChecking=no root@65.21.231.121 "chmod 644 /opt/openmu/downloads/MuOnline-iOS.ipa && ls -lh /opt/openmu/downloads/MuOnline-iOS.ipa"
