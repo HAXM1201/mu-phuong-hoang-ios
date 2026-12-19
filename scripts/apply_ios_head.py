@@ -368,7 +368,8 @@ ios_csproj = '''<Project Sdk="Microsoft.NET.Sdk">
     <CodesignKey></CodesignKey>
     <SkipXcodeVersionCheck>true</SkipXcodeVersionCheck>
     <UseInterpreter>true</UseInterpreter>
-    <MtouchLink>SdkOnly</MtouchLink>
+    <PublishTrimmed>true</PublishTrimmed>
+    <MtouchLink>None</MtouchLink>
     <MtouchNoSymbolStrip>true</MtouchNoSymbolStrip>
     <EnableDefaultBundleResourceItems>false</EnableDefaultBundleResourceItems>
     <ClientMainTargetFramework>net10.0-ios</ClientMainTargetFramework>
