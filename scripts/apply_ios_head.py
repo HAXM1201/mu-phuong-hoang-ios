@@ -93,7 +93,7 @@ for diag_file in (
 ):
     with open(diag_file, "r", encoding="utf-8") as f:
         ds = f.read()
-    ds = ds.replace("game.Exit();", "#if !IOS\n            game.Exit();\n#endif")
+    ds = ds.replace("game.Exit();", "#if !IOS\n            game.Exit();\n#else\n            { }\n#endif")
     with open(diag_file, "w", encoding="utf-8") as f:
         f.write(ds)
 
