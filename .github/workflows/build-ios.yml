@@ -60,11 +60,21 @@ jobs:
           path: src/Client.Main/MGContent/bin/iOS/
           if-no-files-found: error
 
-  # Job 2: Compile ios-arm64 native app & package MuPhuongHoang-v4.3.ipa on macOS 15 + Xcode
+  # Job 2: Compile ios-arm64 native app & package MuPhuongHoang-v4.3.ipa on macOS 26 + Xcode 26
   build-ios-ipa:
     needs: build-ios-content
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
+      - name: Select Xcode 26 for .NET 10 iOS SDK
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE_26=$(ls -d /Applications/Xcode_26.0*.app /Applications/Xcode_26*.app 2>/dev/null | head -n 1)
+          if [ -n "$XCODE_26" ]; then
+            echo "Selecting $XCODE_26"
+            sudo xcode-select -s "$XCODE_26"
+          fi
+          xcodebuild -version
+
       - name: Checkout build scripts & Phoenix assets
         uses: actions/checkout@v4
         with:
