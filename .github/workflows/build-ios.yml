@@ -189,8 +189,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${APP_VERSION}"
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "MU Phượng Hoàng iOS v${APP_VERSION}" --notes "Bản cài đặt iOS (.ipa, ios-arm64) cho MU Phượng Hoàng Season 6 v${APP_VERSION}."
-          gh release upload "$TAG" "MuPhuongHoang-v${APP_VERSION}.ipa" --clobber
+          REPO="${{ github.repository }}"
+          if ! gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$REPO" --target "${{ github.sha }}" --title "MU Phượng Hoàng iOS v${APP_VERSION}" --notes "Bản cài đặt iOS (.ipa, ios-arm64) cho MU Phượng Hoàng Season 6 v${APP_VERSION}."
+          fi
+          gh release upload "$TAG" "MuPhuongHoang-v${APP_VERSION}.ipa" -R "$REPO" --clobber
 
       - name: Optional Auto-Upload .ipa to MU VPS (if VPS_SSH_KEY secret is configured)
         env:
